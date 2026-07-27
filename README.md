@@ -1,4 +1,4 @@
-# agent-eval-harness
+# loteck-evals
 
 A small harness for deciding which model to use by measuring it, instead of by
 preference. Point it at a suite of cases, get a score, keep the receipt.
