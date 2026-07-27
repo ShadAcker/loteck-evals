@@ -48,13 +48,40 @@ An evaluation system that can report total failure without distinguishing those
 two cases is worse than having no evaluation, because it produces confident,
 wrong signal. Scorers need their own instrumentation.
 
+## What this is not
+
+It is not a general evaluation framework, and if that's what you need you
+should use one. [promptfoo](https://github.com/promptfoo/promptfoo) is
+YAML-driven with a side-by-side comparison matrix and a serious red-teaming
+engine. [DeepEval](https://github.com/confident-ai/deepeval) is pytest-native
+with research-backed metrics — G-Eval, faithfulness, answer relevancy,
+hallucination detection. [Inspect AI](https://github.com/UKGovernmentBEIS/inspect_ai)
+and [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness)
+cover agent audits and academic benchmarks. All of them do more than this does.
+
+This is the harness behind one decision: which local model my own pipeline
+routes work to. It's here because the reasoning is worth more than the code —
+why the previous suite was retired, why single-run numbers aren't quoted, and
+what happened the day the judge itself broke.
+
 ## Providers
 
 `ollama` (local, free, default), `claude`, `gemini`. Provider SDKs are imported
 lazily — a local-only run needs neither cloud package installed.
 
-Do not judge a model with itself. Pass `--judge-provider` something other than
-the model under test, or you are measuring self-agreement.
+**A model must not judge itself.** The default picks a different *provider*,
+but two local models are both "ollama", so that check alone would let a local
+judge grade the local model it happens to be. The runner compares the actual
+model names and refuses:
+
+```
+refusing to run: the judge for provider 'ollama' is 'llama3.2:3b', which is
+the model under test. A model grading its own output measures self-agreement,
+not quality.
+```
+
+Set `JUDGE_OLLAMA_MODEL` to a different local model, pass `--judge-provider`,
+or use `--skip-llm-judge` to score the deterministic cases only.
 
 ## Suites
 
@@ -75,36 +102,46 @@ and every new model looked equally good.
 candidates, the suite is what needs work, not the leaderboard.** Watch the
 spread, not the top score.
 
-### Results (agent_v2, one run each)
+### Results (agent_v2, local models via Ollama)
 
-| model | passed | |
+| model | runs | result |
 |---|---|---|
-| qwen3-coder-next | 12/14 | |
-| gpt-oss:20b | 10/14 | |
-| devstral:24b | 10/14 | |
-| command-r | 9/14 | |
-| glm-4.7-flash | 9/14 | |
-| yi:34b | 8/14 | |
-| falcon3:10b | 7/14 | ← same model, |
-| falcon3:10b | 6/14 | ← two runs |
-| deepseek-v2:lite | 3/14 | |
-| nemotron-mini | 1/14 | |
+| gemma4:31b | 1 | **14/14** |
+| qwen3-coder-next | 1 | 12/14 |
+| devstral:24b | 1 | 10/14 |
+| gpt-oss:20b | 2 | 10/14, 10/14 |
+| glm-4.7-flash | 1 | 9/14 |
+| command-r | 2 | 8/14, 9/14 |
+| yi:34b | 2 | 7/14, 8/14 |
+| falcon3:10b | 3 | 6/14, 7/14, 6/14 |
+| deepseek-v2:lite | 2 | 3/14, 3/14 |
+| nemotron-mini | 3 | 1/14, 1/14, 1/14 |
+| nemotron:70b | 1 | 1/14 |
+| nemotron | 1 | 0/14 |
+
+**`gemma4:31b` has scored 14/14, so this suite's ceiling has been touched.**
+It still separates the field — the spread runs from 0 to 14 — but that's the
+first sign of the thing that retired the previous suite. Worth watching, not
+yet worth replacing.
 
 ### Why `--repeat` exists
 
-Look at the two `falcon3:10b` rows. Same model, same suite, same machine — 7
-and 6. One full case of drift between identical runs.
+Read the multi-run rows. `gpt-oss:20b` scored 10/14 twice, `deepseek-v2:lite`
+scored 3/14 twice, and `nemotron-mini` scored 1/14 three times — dead stable.
+Meanwhile `yi:34b` went 7 then 8, and `falcon3:10b` went 6, 7, 6.
 
-That is the argument against quoting a single-run number as if it were
-precise. On a 14-case suite one case is 7 percentage points, so "50%" and "43%"
-describe the same model on the same day. `--repeat N` runs each case N times
-and reports a consistency score next to the pass rate, which is the difference
-between *"scored 71%"* and *"passed 10 of 14, stable across three runs."*
+So **stability is a property of the model, not a constant of the harness** —
+and a single run can't tell you which kind you're holding. On a 14-case suite
+one case is 7 percentage points, so falcon3's "50%" and "43%" describe the same
+model on the same day, while gpt-oss's 71% is genuinely repeatable.
+
+`--repeat N` runs every case N times and reports a consistency score beside the
+pass rate. That's the difference between *"scored 71%"* and *"passed 10 of 14,
+stable across three runs"* — and only the second one is a measurement.
 
 Counts rather than percentages throughout, for the same reason.
-
-`examples/sample-run.json` is a real run's output, if you want to see the
-shape without installing anything.
+`examples/sample-run.json` is a real run's output if you want the shape without
+installing anything.
 
 ## The exec scorer runs model-generated code
 

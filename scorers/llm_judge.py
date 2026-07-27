@@ -90,11 +90,33 @@ Score 1-5. Return JSON only."""
     return text.strip()
 
 
+def judge_model_for(provider: str) -> str:
+    """Which model will actually do the judging, for a given provider."""
+    if provider == "ollama":
+        return os.environ.get("JUDGE_OLLAMA_MODEL", "hermes3:8b")
+    if provider == "gemini":
+        return "gemini-2.5-flash-lite"
+    return "claude-haiku-4-5"
+
+
+def is_self_judging(model_under_test: str, provider: str) -> bool:
+    """True when the judge and the model being judged are the same model.
+
+    The cross-provider default guards the common case, but it compares
+    PROVIDERS. Two local models are both 'ollama', so a local judge grading
+    the local model it happens to be will slip straight through it — the
+    model marks its own homework and nothing in the result says so.
+    """
+    a = (model_under_test or "").split(":")[0].strip().lower()
+    b = (judge_model_for(provider) or "").split(":")[0].strip().lower()
+    return bool(a) and a == b
+
+
 def _judge_ollama(prompt_text: str, criteria: str, output: str) -> str:
     """Free local judge. Model via JUDGE_OLLAMA_MODEL (default hermes3:8b)."""
     import requests
     base = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-    model = os.environ.get("JUDGE_OLLAMA_MODEL", "hermes3:8b")
+    model = judge_model_for("ollama")
     judge_prompt = f"""{_JUDGE_SYSTEM}
 
 ORIGINAL PROMPT:

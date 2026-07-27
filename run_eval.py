@@ -269,6 +269,22 @@ def main():
         "gemini" if args.provider == "claude" else "claude"
     )
 
+    # ...but that compares providers, and two local models are both "ollama".
+    # Refuse rather than quietly let a model grade itself: a self-judged score
+    # is not a measurement, and nothing downstream would show that it happened.
+    if not args.skip_llm_judge:
+        from scorers.llm_judge import is_self_judging, judge_model_for
+        if is_self_judging(args.model, judge_provider):
+            sys.exit(
+                f"refusing to run: the judge for provider '{judge_provider}' is "
+                f"{judge_model_for(judge_provider)!r}, which is the model under test.\n"
+                f"A model grading its own output measures self-agreement, not quality.\n"
+                f"Fix with one of:\n"
+                f"  --judge-provider <other>       use a different provider\n"
+                f"  JUDGE_OLLAMA_MODEL=<other>     use a different local judge\n"
+                f"  --skip-llm-judge               score deterministic cases only"
+            )
+
     if args.suite == "all":
         cases = []
         for f in sorted(SUITES_DIR.glob("*.json")):

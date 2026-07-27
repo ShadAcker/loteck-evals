@@ -218,3 +218,35 @@ class TestSuites:
                 if case.get("scorer") == "exec":
                     assert case.get("entry_point"), case["id"]
                     assert case.get("tests"), case["id"]
+
+
+# ── self-judging guard ───────────────────────────────────────────────────────
+
+class TestSelfJudgingGuard:
+    """The cross-provider default compares PROVIDERS. Two local models are both
+    'ollama', so the model-level check is what actually stops self-grading."""
+
+    def test_detects_local_judge_grading_itself(self, monkeypatch):
+        from scorers import llm_judge
+        monkeypatch.setenv("JUDGE_OLLAMA_MODEL", "hermes3:8b")
+        assert llm_judge.is_self_judging("hermes3:8b", "ollama") is True
+
+    def test_ignores_tag_when_comparing(self, monkeypatch):
+        """hermes3:8b judging hermes3:latest is still the same model."""
+        from scorers import llm_judge
+        monkeypatch.setenv("JUDGE_OLLAMA_MODEL", "hermes3:8b")
+        assert llm_judge.is_self_judging("hermes3:latest", "ollama") is True
+
+    def test_different_local_models_are_fine(self, monkeypatch):
+        from scorers import llm_judge
+        monkeypatch.setenv("JUDGE_OLLAMA_MODEL", "hermes3:8b")
+        assert llm_judge.is_self_judging("qwen2.5-coder:32b", "ollama") is False
+
+    def test_cross_provider_is_fine(self, monkeypatch):
+        from scorers import llm_judge
+        monkeypatch.setenv("JUDGE_OLLAMA_MODEL", "hermes3:8b")
+        assert llm_judge.is_self_judging("hermes3:8b", "claude") is False
+
+    def test_empty_model_does_not_false_positive(self):
+        from scorers import llm_judge
+        assert llm_judge.is_self_judging("", "ollama") is False
