@@ -57,6 +57,10 @@ def score(case: dict, output: str) -> dict:
         elif isinstance(expected, (int, float)) and isinstance(val, (int, float)) and not isinstance(val, bool):
             if abs(float(val) - float(expected)) > 1e-6:
                 issues.append(f"{field}={val} != {expected}")
+        elif isinstance(val, bool) != isinstance(expected, bool):
+            # In Python True == 1, so a bare `!=` would let a model answer
+            # `true` where the case expects the number 1, and pass.
+            issues.append(f"{field}={val!r} != {expected!r}")
         elif val != expected:
             issues.append(f"{field}={val!r} != {expected!r}")
 

@@ -1,0 +1,21 @@
+{
+  "_comment": [
+    "Per-million-token prices for hosted models, used only to print a rough cost",
+    "estimate after a run. VERIFY BEFORE TRUSTING — vendor prices change and this",
+    "file does not update itself. Local models via Ollama cost nothing and are not",
+    "listed.",
+    "",
+    "The runner tracks a single total token count, not an input/output split, so",
+    "the printed estimate assumes a 50/50 mix. Treat it as an order of magnitude,",
+    "not an invoice.",
+    "",
+    "Checked against Anthropic's published rates on 2026-07-27."
+  ],
+  "checked_on": "2026-07-27",
+  "models": {
+    "claude-opus-5":     {"input_per_1m": 5.00, "output_per_1m": 25.00},
+    "claude-opus-4-8":   {"input_per_1m": 5.00, "output_per_1m": 25.00},
+    "claude-sonnet-5":   {"input_per_1m": 3.00, "output_per_1m": 15.00},
+    "claude-haiku-4-5":  {"input_per_1m": 1.00, "output_per_1m": 5.00}
+  }
+}

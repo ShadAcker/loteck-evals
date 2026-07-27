@@ -1,5 +1,6 @@
-requests>=2.31
-python-dotenv>=1.0
+# Python 3.10+
+requests>=2.31,<3
+python-dotenv>=1.0,<2
 
 # Optional — only needed for hosted providers/judges:
 #   pip install anthropic google-genai

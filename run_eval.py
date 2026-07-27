@@ -45,18 +45,24 @@ import requests
 SUITES_DIR = Path(__file__).parent / "suites"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
-# Cost per 1M tokens (input+output blended estimate) — update as pricing changes
-COST_PER_1M = {
-    "claude-haiku-4-5-20251001": 0.80,
-    "claude-sonnet-4-6": 3.00,
-    "claude-opus-4-6": 15.00,
-    "gemini-2.0-flash": 0.10,
-    "gemini-2.5-flash": 0.15,
-    "gemini-2.5-flash-lite": 0.0,
-    "gemini-2.5-flash-preview-04-17": 0.15,
-    "gemini-2.5-pro-preview-03-25": 1.25,
-    "gemini-2.5-pro": 1.25,
-}
+def _blended_price_per_1m(model: str) -> float | None:
+    """Rough $/1M for a hosted model, or None if we have no price for it.
+
+    Prices live in pricing.json, not in code, because they change and this repo
+    does not. The runner tracks one total token count rather than an input/output
+    split, so this returns the midpoint of the two rates — an order of magnitude,
+    not an invoice. Local models cost nothing and are deliberately absent.
+    """
+    path = _eval_dir / "pricing.json"
+    if not path.exists():
+        return None
+    try:
+        entry = json.loads(path.read_text(encoding="utf-8"))["models"].get(model)
+    except (json.JSONDecodeError, KeyError):
+        return None
+    if not entry:
+        return None
+    return (entry["input_per_1m"] + entry["output_per_1m"]) / 2
 
 
 # ── Model callers ─────────────────────────────────────────────────────────────
@@ -365,7 +371,7 @@ def main():
     avg_consistency = sum(consistency_scores) / len(consistency_scores) if consistency_scores else None
 
     cost_estimate = None
-    price_per_1m = COST_PER_1M.get(args.model)
+    price_per_1m = _blended_price_per_1m(args.model)
     if price_per_1m and total_tokens:
         cost_estimate = (total_tokens / 1_000_000) * price_per_1m
 
@@ -377,7 +383,7 @@ def main():
     if avg_consistency is not None:
         print(f"  CONSISTENCY : {avg_consistency:.3f}  (1.0 = perfectly stable)")
     if cost_estimate is not None:
-        print(f"  EST. COST   : ${cost_estimate:.4f}")
+        print(f"  EST. COST   : ${cost_estimate:.4f}  (rough — see pricing.json)")
     print(f"{'='*65}\n")
 
     if not args.dry_run:

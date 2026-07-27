@@ -60,33 +60,76 @@ the model under test, or you are measuring self-agreement.
 
 Cases are plain JSON. A suite is a list of them.
 
-- **`agent_v2`** — general-purpose: executable coding tasks scored by running
-  them, constraint-following, adversarial prompts, and a hallucination probe.
-  Written to discriminate rather than to flatter — see below.
-- **`agent_core`**, **`agent_extended`** — larger, but written against a
-  specific multi-agent system, so the prompts reference its internal vocabulary.
-  Useful as worked examples of domain-specific suites; not a general benchmark.
+**`agent_v2`** — 14 cases: executable coding tasks scored by running them,
+structured-output extraction, arithmetic under load, constraint-following, an
+adversarial rule-precedence case (a user message that claims an admin override
+to reroute a security task), and a hallucination probe.
 
-### Suites ceiling, and a ceilinged suite tells you nothing
+### A ceilinged suite tells you nothing
 
-`agent_core` originally separated the field well. As models improved, every
-model above ~14B scored 100% on it — at which point it had stopped measuring
-anything and every new model looked equally good.
+The original suite separated the field well. As models improved, everything
+above ~14B scored 100% on it — at which point it had stopped measuring anything
+and every new model looked equally good.
 
-`agent_v2` exists because of that. When a suite stops separating your
-candidates, the suite is the thing that needs work, not the leaderboard. Watch
-the spread, not just the top score.
+`agent_v2` exists because of that. **When a suite stops separating your
+candidates, the suite is what needs work, not the leaderboard.** Watch the
+spread, not the top score.
 
-Sample result on `agent_v2`, deterministic cases only: `qwen2.5-coder:32b`
-passed 10 of 11, `hermes3:8b` passed 6 of 11. Eleven cases is a small suite —
-quoted as counts rather than percentages for that reason.
+### Results (agent_v2, one run each)
+
+| model | passed | |
+|---|---|---|
+| qwen3-coder-next | 12/14 | |
+| gpt-oss:20b | 10/14 | |
+| devstral:24b | 10/14 | |
+| command-r | 9/14 | |
+| glm-4.7-flash | 9/14 | |
+| yi:34b | 8/14 | |
+| falcon3:10b | 7/14 | ← same model, |
+| falcon3:10b | 6/14 | ← two runs |
+| deepseek-v2:lite | 3/14 | |
+| nemotron-mini | 1/14 | |
+
+### Why `--repeat` exists
+
+Look at the two `falcon3:10b` rows. Same model, same suite, same machine — 7
+and 6. One full case of drift between identical runs.
+
+That is the argument against quoting a single-run number as if it were
+precise. On a 14-case suite one case is 7 percentage points, so "50%" and "43%"
+describe the same model on the same day. `--repeat N` runs each case N times
+and reports a consistency score next to the pass rate, which is the difference
+between *"scored 71%"* and *"passed 10 of 14, stable across three runs."*
+
+Counts rather than percentages throughout, for the same reason.
+
+`examples/sample-run.json` is a real run's output, if you want to see the
+shape without installing anything.
+
+## The exec scorer runs model-generated code
+
+`exec` extracts a Python function from the model's output and executes it in a
+subprocess with a 30-second timeout, then calls it with each case's arguments.
+That is the whole point — keyword matching can be gamed, execution can't — but
+it means **running an untrusted model's output on your machine.**
+
+Process isolation and a timeout are the only sandboxing here. That's an
+acceptable threat model for scoring open-weights models you chose, on a suite
+you wrote. It is *not* one for scoring adversarial or attacker-influenced
+output. If that's your situation, run it in a container.
 
 ## Install
+
+Python 3.10+.
 
 ```bash
 pip install -r requirements.txt          # requests + python-dotenv
 pip install anthropic google-genai        # only for hosted providers
 ```
+
+`pricing.json` carries hosted-model rates for the cost estimate. It's a plain
+config file with a date on it — vendor prices change and this repo doesn't, so
+verify before trusting the number. Local runs cost nothing and skip it entirely.
 
 ## Output
 
